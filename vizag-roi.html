@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Interactive Food Forest Plan - Vizag</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Helvetica,Arial,sans-serif;
+      background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);
+      min-height:100vh;padding:20px
+    }
+    .container{max-width:1600px;margin:0 auto;background:#fff;border-radius:20px;box-shadow:0 25px 50px rgba(0,0,0,.2);overflow:hidden}
+    .header{background:linear-gradient(135deg,#2c3e50 0%,#34495e 100%);color:#fff;padding:30px;text-align:center}
+    .header h1{font-size:2.2rem;font-weight:600}
+    .nav-tabs{display:flex;background:#f8f9fa;border-radius:15px 15px 0 0;margin:0 30px;border-bottom:3px solid #e9ecef}
+    .nav-tab{flex:1;padding:14px 16px;text-align:center;background:none;border:none;cursor:pointer;font-weight:700;color:#7f8c8d;transition:.2s}
+    .nav-tab.active{color:#2c3e50;background:#fff;border-radius:15px 15px 0 0;transform:translateY(-3px)}
+    .tab-content{display:none}
+    .tab-content.active{display:block}
+    .main-content{display:flex;gap:30px;padding:30px}
+    .forest-container{flex:2}
+    .controls{background:#f8f9fa;padding:20px;border-radius:15px;margin-bottom:20px;border:2px solid #e9ecef}
+    .control-buttons{display:flex;gap:10px;flex-wrap:wrap}
+    .control-btn{padding:8px 16px;border:none;border-radius:20px;background:#3498db;color:#fff;cursor:pointer;transition:all .3s ease}
+    .control-btn:hover{background:#2980b9;transform:translateY(-2px)}
+    .control-btn.active{background:#e74c3c;transform:scale(1.05)}
+
+    /* Forest plan & zones (from your reference) */
+    .forest-plan{
+      border:3px solid #34495e;border-radius:15px;
+      background:linear-gradient(135deg,#f8f9fa 0%,#e9ecef 100%);
+      height:600px;position:relative;overflow:hidden;cursor:crosshair
+    }
+    .zone{
+      position:absolute;border-radius:12px;display:flex;align-items:center;justify-content:center;
+      text-align:center;font-size:11px;font-weight:bold;color:#fff;text-shadow:2px 2px 4px rgba(0,0,0,.8);
+      cursor:pointer;transition:all .4s ease;box-shadow:0 4px 15px rgba(0,0,0,.2);border:2px solid rgba(255,255,255,.3)
+    }
+    .zone:hover{transform:scale(1.1);box-shadow:0 8px 25px rgba(0,0,0,.3);z-index:50;border-color:rgba(255,255,255,.8)}
+    .zone.selected{transform:scale(1.15);box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:60;border:3px solid #f1c40f;animation:glow 1.5s infinite alternate}
+    @keyframes glow{from{box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 20px rgba(241,196,15,.6)}to{box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 30px rgba(241,196,15,1)}}
+    .zone.highlight{animation:highlight .6s ease-in-out}
+    @keyframes highlight{0%{transform:scale(1)}50%{transform:scale(1.2);background:#f1c40f}100%{transform:scale(1)}}
+
+    /* Zone palettes */
+    .coconut-guild{background:linear-gradient(135deg,#8B4513,#D2691E)}
+    .neem-guild{background:linear-gradient(135deg,#228B22,#32CD32)}
+    .moringa-hub{background:linear-gradient(135deg,#006400,#90EE90)}
+    .antioxidant-grove{background:linear-gradient(135deg,#8B0000,#DC143C)}
+    .essential-oils{background:linear-gradient(135deg,#4B0082,#9370DB)}
+    .medicinal-spiral{background:linear-gradient(135deg,#FF6347,#FFA07A)}
+    .processing{background:linear-gradient(135deg,#696969,#A9A9A9)}
+    .nursery{background:linear-gradient(135deg,#2E8B57,#66CDAA)}
+    .compost{background:linear-gradient(135deg,#8B4513,#CD853F)}
+    .paths{background:linear-gradient(135deg,#DAA520,#F0E68C)}
+    .water{background:linear-gradient(135deg,#1E90FF,#87CEEB)}
+    .entrance{background:linear-gradient(135deg,#FF8C00,#FFD700)}
+    .wild-zone{background:linear-gradient(135deg,#556B2F,#9ACD32)}
+
+    .plan-title{
+      position:absolute;top:15px;left:20px;background:rgba(52,73,94,.9);color:#fff;padding:12px 20px;
+      border-radius:25px;font-weight:bold;z-index:100;box-shadow:0 4px 15px rgba(0,0,0,.2)
+    }
+    .compass{
+      position:absolute;top:20px;right:20px;width:70px;height:70px;border:3px solid #34495e;border-radius:50%;
+      background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:16px;color:#34495e;z-index:100
+    }
+
+    .sidebar{flex:1;display:flex;flex-direction:column;gap:20px}
+    .info-panel{background:#fff;border-radius:15px;padding:20px;box-shadow:0 8px 25px rgba(0,0,0,.08);border:2px solid #e9ecef;transition:all .3s ease}
+    .info-panel.active{border-color:#3498db;transform:translateY(-5px);box-shadow:0 12px 35px rgba(0,0,0,.15)}
+    .info-panel h3{color:#2c3e50;margin-bottom:15px;font-size:1.2rem;border-bottom:3px solid #3498db;padding-bottom:8px}
+
+    /* Plant grid */
+    .plant-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:15px}
+    .plant-item{background:#f8f9fa;padding:10px;border-radius:8px;text-align:center;transition:all .3s ease;cursor:pointer;border:2px solid transparent}
+    .plant-item:hover{background:#e9ecef;transform:translateY(-2px);border-color:#3498db}
+    .plant-item.tree{border-left:4px solid #27ae60}
+    .plant-item.shrub{border-left:4px solid #f39c12}
+    .plant-item.herb{border-left:4px solid #9b59b6}
+    .plant-item.ground{border-left:4px solid #e74c3c}
+    .plant-name{font-weight:bold;font-size:12px;color:#2c3e50}
+    .plant-use{font-size:10px;color:#7f8c8d;margin-top:3px}
+
+    /* ROI / tables / timeline (unchanged features) */
+    .roi-dashboard{display:flex;flex-direction:column;gap:24px;margin-top:20px}
+    .summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+    .summary-card{display:flex;align-items:center;gap:12px;padding:16px;border-radius:12px;color:#fff}
+    .summary-card.income{background:linear-gradient(135deg,#27ae60,#2ecc71)}
+    .summary-card.expense{background:linear-gradient(135deg,#e74c3c,#c0392b)}
+    .summary-card.profit{background:linear-gradient(135deg,#3498db,#2980b9)}
+    .summary-card.roi{background:linear-gradient(135deg,#9b59b6,#8e44ad)}
+    .card-value{font-size:1.4rem;font-weight:800}
+    .breakdown-table{overflow:auto;margin-top:10px}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px;overflow:hidden}
+    th{background:#34495e;color:#fff;padding:10px;text-align:left}
+    td{padding:10px;border-bottom:1px solid #ecf0f1}
+    .timeline-container{padding:24px;background:#fff;border-radius:15px;margin:20px;box-shadow:0 8px 25px rgba(0,0,0,.08)}
+    .timeline-slider{background:#f8f9fa;padding:20px;border-radius:10px;margin:16px 0;text-align:center}
+    .year-blocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin:16px 0}
+    .year-block{background:#ecf0f1;padding:12px;border-radius:8px;text-align:center;border:3px solid transparent;transition:all .3s ease;cursor:pointer}
+    .year-block:hover{transform:scale(1.05)}
+    .year-block.active{background:#3498db;color:#fff;border-color:#2980b9}
+    .year-block.profitable{background:#27ae60;color:#fff}
+    .maturity-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:16px 0}
+    .maturity-item{background:#f8f9fa;padding:16px;border-radius:10px;border-left:4px solid #95a5a6}
+    .maturity-item.mature{border-left-color:#27ae60;background:#d5f4e6}
+    .maturity-item.developing{border-left-color:#f39c12;background:#fef9e7}
+    .maturity-item.establishing{border-left-color:#e74c3c;background:#fadbd8}
+    .calendar-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+    .season-block{background:#f8f9fa;padding:16px;border-radius:10px;text-align:center;border:2px solid #ecf0f1}
+    .profitability-chart{margin-top:20px;text-align:center}
+    canvas#profitChart, canvas#profitChartCalc{width:100%;max-width:920px;height:360px;background:#f8f9fa;border-radius:8px}
+
+    @media (max-width:900px){.main-content{flex-direction:column}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌿 Interactive Food Forest Plan</h1>
+      <p>1-Acre Skincare & Wellness Ingredient Forest — Vizag, India</p>
+    </div>
+
+    <div class="nav-tabs">
+      <button class="nav-tab active" data-tab="forest">🌳 Forest Plan</button>
+      <button class="nav-tab" data-tab="calculator">💰 ROI Calculator</button>
+      <button class="nav-tab" data-tab="timeline">📅 Growth Timeline</button>
+    </div>
+
+    <!-- Forest -->
+    <div id="forest" class="tab-content active">
+      <div class="main-content">
+        <div class="forest-container">
+          <div class="controls">
+            <h3>🎛️ Interactive Controls</h3>
+            <div class="control-buttons" id="controlButtons">
+              <button class="control-btn" data-action="trees">🌳 Trees</button>
+              <button class="control-btn" data-action="shrubs">🌿 Shrubs</button>
+              <button class="control-btn" data-action="herbs">🌱 Herbs</button>
+              <button class="control-btn" data-action="water">💧 Water</button>
+              <button class="control-btn" data-action="paths">🛤️ Paths</button>
+              <button class="control-btn" data-action="monsoon">🌧️ Monsoon</button>
+              <button class="control-btn" data-action="winter">❄️ Winter</button>
+              <button class="control-btn" data-action="harvest">🎯 Harvest</button>
+              <button class="control-btn" data-action="reset">🔄 Reset</button>
+            </div>
+          </div>
+
+          <!-- Your interactive map (zones) -->
+          <div class="forest-plan" id="forestPlan">
+            <div class="plan-title">208ft × 209ft (1 Acre)</div>
+            <div class="compass">N ↑</div>
+
+            <!-- Entrance & Paths -->
+            <div class="zone entrance" style="left:45%;top:94%;width:10%;height:5%" data-zone="entrance">ENTRANCE</div>
+            <div class="zone paths" style="left:45%;top:83%;width:10%;height:11%" data-zone="main-path">MAIN PATH</div>
+            <div class="zone paths" style="left:20%;top:42%;width:60%;height:4%" data-zone="central-path">CENTRAL PATHWAY</div>
+            <div class="zone paths" style="left:10%;top:20%;width:4%;height:60%" data-zone="west-path">WEST PATH</div>
+            <div class="zone paths" style="left:86%;top:20%;width:4%;height:60%" data-zone="east-path">EAST PATH</div>
+
+            <!-- Water -->
+            <div class="zone water" style="left:2%;top:2%;width:15%;height:8%" data-zone="rainwater">RAINWATER TANK</div>
+            <div class="zone water" style="left:83%;top:2%;width:15%;height:8%" data-zone="pond">POND & SWALES</div>
+
+            <!-- Infra -->
+            <div class="zone processing" style="left:35%;top:2%;width:30%;height:12%" data-zone="processing">PROCESSING CENTER</div>
+            <div class="zone nursery" style="left:2%;top:12%;width:15%;height:15%" data-zone="nursery">NURSERY</div>
+            <div class="zone compost" style="left:83%;top:12%;width:15%;height:15%" data-zone="compost">COMPOST</div>
+
+            <!-- Guilds -->
+            <div class="zone coconut-guild" style="left:2%;top:47%;width:25%;height:23%" data-zone="coconut-guild">
+              COCONUT GUILD<br>🥥 5 Palms<br>Moringa, Jasmine<br>Betel Leaf
+            </div>
+            <div class="zone neem-guild" style="left:73%;top:47%;width:25%;height:23%" data-zone="neem-guild">
+              NEEM GUILD<br>🌳 3 Trees<br>Hibiscus, Curry Leaf<br>Aloe, Tulsi
+            </div>
+            <div class="zone moringa-hub" style="left:30%;top:30%;width:40%;height:15%" data-zone="moringa-hub">
+              MORINGA HUB<br>🌿 15 Trees<br>Turmeric, Ginger<br>Lemongrass
+            </div>
+            <div class="zone antioxidant-grove" style="left:2%;top:72%;width:25%;height:26%" data-zone="antioxidant-grove">
+              ANTIOXIDANT GROVE<br>🍎 Pomegranate<br>Amla, Guava<br>Rose varieties
+            </div>
+            <div class="zone essential-oils" style="left:73%;top:72%;width:25%;height:26%" data-zone="essential-oils">
+              ESSENTIAL OILS<br>🌸 Rose Garden<br>Lavender, Rosemary<br>Jasmine varieties
+            </div>
+            <div class="zone medicinal-spiral" style="left:30%;top:47%;width:40%;height:15%" data-zone="medicinal-spiral">
+              MEDICINAL SPIRAL<br>🌿 Daily Herbs<br>Easy Access<br>Year-round Harvest
+            </div>
+            <div class="zone wild-zone" style="left:30%;top:74%;width:40%;height:20%" data-zone="wild-zone">
+              WILD FORAGING<br>🦋 Native Plants<br>Seasonal Wildcrafting<br>Wildlife Habitat
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="info-panel" id="infoPanel">
+            <h3>🎯 Click Any Zone for Details</h3>
+            <p>Explore the interactive food forest by clicking on different zones to see detailed plant lists, functions, and seasonal information.</p>
+            <div class="plant-grid">
+              <div class="plant-item tree"><div class="plant-name">Trees</div><div class="plant-use">Canopy Layer</div></div>
+              <div class="plant-item shrub"><div class="plant-name">Shrubs</div><div class="plant-use">Mid Layer</div></div>
+              <div class="plant-item herb"><div class="plant-name">Herbs</div><div class="plant-use">Ground Layer</div></div>
+              <div class="plant-item ground"><div class="plant-name">Ground Cover</div><div class="plant-use">Living Mulch</div></div>
+            </div>
+          </div>
+
+          <div class="info-panel">
+            <h3>Profitability</h3>
+            <div class="profitability-chart">
+              <canvas id="profitChart" width="920" height="360"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calculator -->
+    <div id="calculator" class="tab-content">
+      <div class="main-content">
+        <div class="forest-container">
+          <div class="info-panel">
+            <h3>Inputs</h3>
+            <div class="roi-dashboard">
+              <div class="calculator-controls">
+                <div class="control-group">
+                  <label for="forestAge">Forest Age (years)</label>
+                  <input type="range" id="forestAge" min="1" max="15" value="3"/>
+                  <div id="ageDisplay">3 years</div>
+                </div>
+                <div class="control-group">
+                  <label for="currentSeason">Season</label>
+                  <select id="currentSeason">
+                    <option value="monsoon">Monsoon</option>
+                    <option value="post-monsoon">Post-Monsoon</option>
+                    <option value="winter" selected>Winter</option>
+                    <option value="summer">Summer</option>
+                  </select>
+                </div>
+                <div class="control-group">
+                  <label for="marketType">Market</label>
+                  <select id="marketType">
+                    <option value="local">Local</option>
+                    <option value="organic" selected>Organic</option>
+                    <option value="wholesale">Wholesale</option>
+                    <option value="direct">Direct</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="summary-cards">
+                <div class="summary-card income"><div><div class="card-value" id="totalIncome">₹0</div><div>Total Income</div></div></div>
+                <div class="summary-card expense"><div><div class="card-value" id="totalExpense">₹0</div><div>Total Expense</div></div></div>
+                <div class="summary-card profit"><div><div class="card-value" id="netProfit">₹0</div><div>Net Profit</div></div></div>
+                <div class="summary-card roi"><div><div class="card-value" id="roiPercentage">0%</div><div>ROI</div></div></div>
+              </div>
+
+              <div class="yield-breakdown">
+                <h3>Yield Breakdown</h3>
+                <div class="breakdown-table">
+                  <table>
+                    <thead><tr><th>Category</th><th>Seasonal Yield</th><th>Annual Yield</th><th>Rate</th><th>Revenue</th></tr></thead>
+                    <tbody id="yieldTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="info-panel">
+                <h3>Costs</h3>
+                <div class="cost-categories">
+                  <div class="cost-item"><span>Labor</span><span id="laborCost">₹0</span></div>
+                  <div class="cost-item"><span>Utilities</span><span>₹15,000</span></div>
+                  <div class="cost-item"><span>Maintenance</span><span>Age-based</span></div>
+                  <div class="cost-item"><span>Marketing</span><span>₹25,000</span></div>
+                  <div class="cost-total"><strong>Total Annual Cost</strong><strong id="totalAnnualCost">₹0</strong></div>
+                </div>
+              </div>
+
+              <div class="info-panel">
+                <h3>Profitability (15-Year Projection)</h3>
+                <canvas id="profitChartCalc" width="920" height="360"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="info-panel">
+            <h3>Notes</h3>
+            <p>Adjust inputs to see how season, age, and market affect yields and revenue.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div id="timeline" class="tab-content">
+      <div class="timeline-container">
+        <h3 id="timelineYearDisplay">Year 3</h3>
+        <div class="timeline-slider">
+          <input type="range" id="timelineYear" min="1" max="15" value="3"/>
+        </div>
+
+        <div class="timeline-visual">
+          <h3>Profitability by Year</h3>
+          <div id="yearBlocks" class="year-blocks"></div>
+        </div>
+
+        <h3>Guild Maturity</h3>
+        <div id="maturityGrid" class="maturity-grid"></div>
+
+        <h3>Seasonal Calendar</h3>
+        <div id="seasonalCalendar" class="calendar-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ---------- Helpers ---------- */
+    const safeGetElement = (id) => document.getElementById(id) || null;
+    const showUserFeedback = (msg, level='info') => console[level === 'error' ? 'error' : level === 'warning' ? 'warn' : 'log'](msg);
+
+    /* ---------- State ---------- */
+    const AppState = {
+      currentTab: 'forest',
+      calculatorData: { forestAge: 3, season: 'winter', marketType: 'organic' },
+      timelineData: { selectedYear: 3 },
+      selectedZone: null,
+      currentLayer: 'all',
+      currentSeasonView: 'planning'
+    };
+
+    /* ---------- Zone Data (for sidebar details) ---------- */
+    const zoneData = {
+      'coconut-guild': {
+        name:'🥥 Coconut Guild',
+        description:'Coastal resilience hub with salt-tolerant plants.',
+        plants:[
+          {name:'Coconut Palm',type:'tree',use:'Oil, water, fiber',count:5},
+          {name:'Moringa',type:'tree',use:'Superfood leaves',count:8},
+          {name:'Jasmine',type:'shrub',use:'Essential oil, tea',count:6},
+          {name:'Betel Leaf',type:'herb',use:'Antimicrobial, digestion',count:10}
+        ],
+        functions:['Coastal wind protection','Salt tolerance','Multiple oil production'],
+        seasonalNotes:'Coconuts harvest year-round; jasmine peaks in summer.'
+      },
+      'neem-guild': {
+        name:'🌳 Neem Guild',
+        description:'Natural pest management and skincare center.',
+        plants:[
+          {name:'Neem Tree',type:'tree',use:'Natural pesticide, skincare',count:3},
+          {name:'Hibiscus',type:'shrub',use:'Hair care, skin tightening',count:12},
+          {name:'Curry Leaf',type:'shrub',use:'Hair growth, culinary',count:6},
+          {name:'Aloe Vera',type:'herb',use:'Wound healing, moisturizing',count:50}
+        ],
+        functions:['Integrated pest management','Skincare ingredient hub','Sacred space'],
+        seasonalNotes:'Neem flowers in hot season; continuous leaf harvest.'
+      },
+      'moringa-hub': {
+        name:'🌿 Moringa Hub',
+        description:'Superfood production center.',
+        plants:[
+          {name:'Moringa',type:'tree',use:'Complete protein, vitamins',count:15},
+          {name:'Turmeric',type:'herb',use:'Anti-inflammatory, skincare',count:100},
+          {name:'Ginger',type:'herb',use:'Circulation, digestion',count:80},
+          {name:'Lemongrass',type:'herb',use:'Essential oil, tea',count:60}
+        ],
+        functions:['Nutrition powerhouse','Continuous harvest','Soil building'],
+        seasonalNotes:'Turmeric post-monsoon; moringa year-round.'
+      },
+      'antioxidant-grove': {
+        name:'🍎 Antioxidant Grove',
+        description:'Anti-aging compound production zone.',
+        plants:[
+          {name:'Pomegranate',type:'tree',use:'Punicic acid, antioxidants',count:8},
+          {name:'Amla',type:'tree',use:'Vitamin C powerhouse',count:4},
+          {name:'Guava',type:'tree',use:'Vitamin C, fiber',count:6}
+        ],
+        functions:['Anti-aging compounds','Premium oil production','Pollinator habitat'],
+        seasonalNotes:'Pomegranate winter harvest; roses peak in cool season.'
+      },
+      'essential-oils': {
+        name:'🌸 Essential Oil Garden',
+        description:'Aromatherapy and fragrance production center.',
+        plants:[
+          {name:'Damascus Rose',type:'shrub',use:'Premium rose oil',count:12},
+          {name:'Jasmine',type:'shrub',use:'Night-blooming oil',count:8},
+          {name:'Lavender',type:'herb',use:'Calming oil, sleep aid',count:20}
+        ],
+        functions:['Essential oil production','Aromatherapy center','Bee habitat'],
+        seasonalNotes:'Rose oil best early morning; lavender summer peak.'
+      },
+      'medicinal-spiral': {
+        name:'💊 Medicinal Spiral',
+        description:'Daily herbs within easy reach.',
+        plants:[
+          {name:'Tulsi',type:'herb',use:'Respiratory, adaptogen',count:20},
+          {name:'Gotu Kola',type:'herb',use:'Cognitive, skin',count:15},
+          {name:'Brahmi',type:'herb',use:'Cognition, stress',count:12}
+        ],
+        functions:['Kitchen herbs','Year-round harvest','Low maintenance'],
+        seasonalNotes:'Consistent small harvests across seasons.'
+      },
+      'wild-zone': {
+        name:'🦋 Wild Foraging',
+        description:'Native plants, wildlife habitat & wildcrafting.',
+        plants:[
+          {name:'Native Grasses',type:'ground',use:'Soil cover',count:200},
+          {name:'Wildflowers',type:'herb',use:'Pollinators',count:120}
+        ],
+        functions:['Biodiversity','Habitat','Wildcrafting'],
+        seasonalNotes:'Best for foraging after monsoon.'
+      },
+      'processing': {
+        name:'⚙️ Processing Center',
+        description:'Drying, pressing, and packaging.',
+        plants:[],
+        functions:['Post-harvest processing','Storage','Value addition'],
+        seasonalNotes:'Higher load in harvest seasons.'
+      },
+      'nursery': {
+        name:'🌱 Nursery',
+        description:'Propagation & saplings.',
+        plants:[],
+        functions:['Seedling production','Trials','Training'],
+        seasonalNotes:'Active year-round with peaks pre-monsoon.'
+      },
+      'compost': {
+        name:'♻️ Compost',
+        description:'Nutrient cycling and soil building.',
+        plants:[],
+        functions:['Waste to soil','Thermal compost','Vermicompost'],
+        seasonalNotes:'Turn piles more often in monsoon.'
+      },
+      'rainwater': {
+        name:'💧 Rainwater Tank',
+        description:'Storage for irrigation and processing.',
+        plants:[],
+        functions:['Water security','Gravity-fed lines'],
+        seasonalNotes:'Monitor levels pre-summer.'
+      },
+      'pond': {
+        name:'🌊 Pond & Swales',
+        description:'Infiltration & microclimate.',
+        plants:[],
+        functions:['Water retention','Recharge','Habitat'],
+        seasonalNotes:'Swales maintained post-monsoon.'
+      },
+      'entrance': {
+        name:'🚪 Entrance',
+        description:'Access & logistics.',
+        plants:[],
+        functions:['Deliveries','Visitors','Wayfinding'],
+        seasonalNotes:'—'
+      },
+      'main-path': { name:'🛤️ Main Path', description:'Primary movement spine.', plants:[], functions:['Access','Maintenance'], seasonalNotes:'—' },
+      'central-path':{ name:'🛤️ Central Pathway', description:'Cross circulation.', plants:[], functions:['Access'], seasonalNotes:'—' },
+      'west-path':   { name:'🛤️ West Path', description:'Edge access.', plants:[], functions:['Access'], seasonalNotes:'—' },
+      'east-path':   { name:'🛤️ East Path', description:'Edge access.', plants:[], functions:['Access'], seasonalNotes:'—' }
+    };
+
+    /* ---------- Yield & Inventory (same as before) ---------- */
+    const yieldData = {
+      'essential-oils': {
+        products: [
+          { name: 'Rose Oil', yieldPerPlant: 0.05, maturityYear: 3, seasonality: { winter: .4, summer: .2, 'monsoon': .2, 'post-monsoon': .2 } },
+          { name: 'Jasmine Oil', yieldPerPlant: 0.03, maturityYear: 2, seasonality: { winter: .2, summer: .5, 'monsoon': .2, 'post-monsoon': .1 } },
+          { name: 'Lavender Oil', yieldPerPlant: 0.10, maturityYear: 2, seasonality: { winter: .1, summer: .6, 'monsoon': .2, 'post-monsoon': .1 } }
+        ],
+        prices: { local: 8000, organic: 12000, wholesale: 6000, direct: 15000 }
+      },
+      'skincare-herbs': {
+        products: [
+          { name: 'Aloe Vera Gel', yieldPerPlant: 2.0, maturityYear: 1, seasonality: { winter:.2, summer:.3, 'monsoon':.3, 'post-monsoon':.2 } },
+          { name: 'Turmeric Powder', yieldPerPlant: 0.8, maturityYear: 1, seasonality: { winter:.1, summer:.1, 'monsoon':.2, 'post-monsoon':.6 } },
+          { name: 'Neem Powder', yieldPerPlant: 3.0, maturityYear: 3, seasonality: { winter:.2, summer:.4, 'monsoon':.2, 'post-monsoon':.2 } }
+        ],
+        prices: { local: 400, organic: 800, wholesale: 300, direct: 1200 }
+      },
+      'medicinal-herbs': {
+        products: [
+          { name: 'Brahmi (Dried)', yieldPerPlant: .5, maturityYear: 1, seasonality: { winter:.3, summer:.3, 'monsoon':.2, 'post-monsoon':.2 } },
+          { name: 'Tulsi (Dried)', yieldPerPlant: 1.2, maturityYear: 1, seasonality: { winter:.2, summer:.3, 'monsoon':.3, 'post-monsoon':.2 } },
+          { name: 'Gotu Kola', yieldPerPlant: .8, maturityYear: 1, seasonality: { winter:.2, summer:.2, 'monsoon':.4, 'post-monsoon':.2 } }
+        ],
+        prices: { local: 600, organic: 1200, wholesale: 450, direct: 1500 }
+      },
+      'nutrition-superfoods': {
+        products: [
+          { name: 'Moringa Powder', yieldPerPlant: 5.0, maturityYear: 2, seasonality: { winter:.2, summer:.3, 'monsoon':.3, 'post-monsoon':.2 } },
+          { name: 'Coconut Oil',  yieldPerPlant: 8.0, maturityYear: 7, seasonality: { winter:.3, summer:.2, 'monsoon':.2, 'post-monsoon':.3 } },
+          { name: 'Curry Leaves (Fresh)', yieldPerPlant: 2.5, maturityYear: 2, seasonality: { winter:.2, summer:.3, 'monsoon':.3, 'post-monsoon':.2 } }
+        ],
+        prices: { local: 300, organic: 600, wholesale: 200, direct: 800 }
+      },
+      'antioxidant-fruits': {
+        products: [
+          { name: 'Pomegranate', yieldPerPlant: 15.0, maturityYear: 3, seasonality: { winter:.6, summer:.1, 'monsoon':.1, 'post-monsoon':.2 } },
+          { name: 'Amla', yieldPerPlant: 20.0, maturityYear: 4, seasonality: { winter:.7, summer:.1, 'monsoon':.1, 'post-monsoon':.1 } },
+          { name: 'Guava', yieldPerPlant: 25.0, maturityYear: 2, seasonality: { winter:.4, summer:.2, 'monsoon':.2, 'post-monsoon':.2 } }
+        ],
+        prices: { local: 150, organic: 300, wholesale: 100, direct: 400 }
+      }
+    };
+
+    const plantInventory = {
+      'coconut-guild':     { 'nutrition-superfoods': 13 },
+      'neem-guild':        { 'skincare-herbs': 75 },
+      'moringa-hub':       { 'nutrition-superfoods': 15, 'medicinal-herbs': 50 },
+      'antioxidant-grove': { 'antioxidant-fruits': 18 },
+      'essential-oils':    { 'essential-oils': 35 },
+      'medicinal-spiral':  { 'medicinal-herbs': 110, 'skincare-herbs': 40 }
+    };
+
+    /* ---------- Tabs ---------- */
+    document.querySelectorAll('.nav-tab').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+        safeGetElement(tab).classList.add('active');
+        AppState.currentTab = tab;
+
+        if (tab === 'calculator') {
+          initializeCalculator();
+          updateProfitabilityChart('profitChartCalc');
+        } else if (tab === 'timeline') {
+          initializeTimeline();
+        } else if (tab === 'forest') {
+          updateProfitabilityChart('profitChart');
+        }
+      });
+    });
+
+    /* ---------- Interactive Map Wiring ---------- */
+    function wireForestMap(){
+      // zone click -> select + render info
+      document.querySelectorAll('.forest-plan .zone').forEach(zone=>{
+        zone.addEventListener('click',()=>{
+          selectZone(zone);
+          const key = zone.getAttribute('data-zone');
+          renderZoneInfo(key);
+        });
+      });
+
+      // control buttons
+      const buttons = document.querySelectorAll('#controlButtons .control-btn');
+      buttons.forEach(btn=>{
+        btn.addEventListener('click',()=>{
+          buttons.forEach(b=>b.classList.remove('active'));
+          btn.classList.add('active');
+          handleControlAction(btn.getAttribute('data-action'));
+        });
+      });
+    }
+
+    function selectZone(zoneEl){
+      if (AppState.selectedZone) AppState.selectedZone.classList.remove('selected');
+      zoneEl.classList.add('selected');
+      AppState.selectedZone = zoneEl;
+    }
+
+    function renderZoneInfo(zoneKey){
+      const panel = safeGetElement('infoPanel');
+      const data = zoneData[zoneKey];
+      if (!panel || !data){
+        showUserFeedback('No data for zone: '+zoneKey,'warning'); return;
+      }
+
+      const plantsHTML = (data.plants||[]).map(p=>`
+        <div class="plant-item ${p.type||'herb'}">
+          <div class="plant-name">${p.name}${p.count?` (${p.count})`:''}</div>
+          <div class="plant-use">${p.use||''}</div>
+        </div>
+      `).join('');
+
+      const functionsHTML = (data.functions||[]).map(f=>`<li>${f}</li>`).join('');
+
+      panel.innerHTML = `
+        <h3>${data.name}</h3>
+        <p style="margin-bottom:12px;color:#555">${data.description||''}</p>
+        ${plantsHTML?`<div class="plant-grid">${plantsHTML}</div>`:''}
+        ${functionsHTML?`<h3 style="margin-top:16px">Primary Functions</h3><ul style="margin-left:18px">${functionsHTML}</ul>`:''}
+        <h3 style="margin-top:16px">Seasonal Notes</h3>
+        <p style="background:#e8f5e8;padding:12px;border-radius:8px;border-left:4px solid #27ae60">${data.seasonalNotes||'—'}</p>
+      `;
+      panel.classList.add('active');
+      setTimeout(()=>panel.classList.remove('active'),500);
+    }
+
+    function handleControlAction(action){
+      // Clear highlights first
+      document.querySelectorAll('.forest-plan .zone').forEach(z=>z.classList.remove('highlight'));
+
+      const highlight = (selector) => document.querySelectorAll(selector).forEach(z=>z.classList.add('highlight'));
+
+      switch(action){
+        case 'trees':
+          highlight('.coconut-guild, .neem-guild, .moringa-hub, .antioxidant-grove');
+          AppState.currentLayer='trees'; break;
+        case 'shrubs':
+          highlight('.neem-guild, .essential-oils');
+          AppState.currentLayer='shrubs'; break;
+        case 'herbs':
+          highlight('.moringa-hub, .medicinal-spiral, .neem-guild');
+          AppState.currentLayer='herbs'; break;
+        case 'water':
+          highlight('.water');
+          AppState.currentLayer='water'; break;
+        case 'paths':
+          highlight('.paths, .entrance');
+          AppState.currentLayer='paths'; break;
+        case 'monsoon':
+          AppState.currentSeasonView='monsoon';
+          showUserFeedback('Showing monsoon focus. Try Wild Foraging & Turmeric post-monsoon.'); break;
+        case 'winter':
+          AppState.currentSeasonView='winter';
+          showUserFeedback('Showing winter focus. Pomegranate & rose harvests typical.'); break;
+        case 'harvest':
+          // Simple season-based suggestion
+          if (AppState.currentSeasonView==='winter'){
+            highlight('.antioxidant-grove, .essential-oils');
+          } else {
+            highlight('.moringa-hub, .wild-zone');
+          }
+          break;
+        case 'reset':
+        default:
+          document.querySelectorAll('#controlButtons .control-btn').forEach(b=>b.classList.remove('active'));
+          AppState.currentLayer='all'; AppState.currentSeasonView='planning';
+          break;
+      }
+    }
+
+    /* ---------- Calculator ---------- */
+    function validateCalculatorInputs() {
+      const ageEl = safeGetElement('forestAge');
+      const seasonEl = safeGetElement('currentSeason');
+      const marketEl = safeGetElement('marketType');
+      if (!ageEl || !seasonEl || !marketEl) return { valid:false };
+      const age = parseInt(ageEl.value||'0',10);
+      const season = seasonEl.value;
+      const marketType = marketEl.value;
+      if (isNaN(age) || age < 1 || age > 15) return { valid:false };
+      return { valid:true, data:{ age, season, marketType } };
+    }
+
+    function initializeCalculator(){
+      if (AppState.currentTab !== 'calculator') return false;
+      const forestAge = safeGetElement('forestAge');
+      const season = safeGetElement('currentSeason');
+      const marketType = safeGetElement('marketType');
+      if (!forestAge || !season || !marketType) return false;
+
+      forestAge.oninput = () => { AppState.calculatorData.forestAge = parseInt(forestAge.value,10); updateCalculations(); };
+      season.onchange = () => { AppState.calculatorData.season = season.value; updateCalculations(); };
+      marketType.onchange = () => { AppState.calculatorData.marketType = marketType.value; updateCalculations(); };
+
+      updateCalculations();
+      return true;
+    }
+
+    function getCategorySeasonalFactor(category, season) {
+      const factors = {
+        'essential-oils': {'monsoon':.25,'post-monsoon':.15,'winter':.40,'summer':.45},
+        'skincare-herbs': {'monsoon':.30,'post-monsoon':.35,'winter':.20,'summer':.30},
+        'medicinal-herbs':{'monsoon':.35,'post-monsoon':.25,'winter':.25,'summer':.30},
+        'nutrition-superfoods':{'monsoon':.30,'post-monsoon':.25,'winter':.25,'summer':.25},
+        'antioxidant-fruits':{'monsoon':.15,'post-monsoon':.20,'winter':.50,'summer':.15}
+      };
+      return (factors[category] && factors[category][season]) || 0.25;
+    }
+
+    function getCategoryDisplayName(category) {
+      const names = {
+        'essential-oils':'🌸 Essential Oils',
+        'skincare-herbs':'🌿 Skincare Herbs',
+        'medicinal-herbs':'💊 Medicinal Herbs',
+        'nutrition-superfoods':'🥥 Superfoods',
+        'antioxidant-fruits':'🍎 Antioxidant Fruits'
+      };
+      return names[category] || category;
+    }
+
+    function calculateLaborCosts(forestAge){
+      if (forestAge <= 2) return 80000;
+      if (forestAge <= 5) return 60000;
+      if (forestAge <= 10) return 45000;
+      return 35000;
+    }
+
+    function calculateAnnualCosts(forestAge){
+      const labor = calculateLaborCosts(forestAge);
+      const utilities = 15000;
+      const maintenance = Math.max(20000, forestAge * 2000);
+      const marketing = 25000;
+      return labor + utilities + maintenance + marketing;
+    }
+
+    function updateCalculations(){
+      if (AppState.currentTab !== 'calculator') return false;
+
+      const v = validateCalculatorInputs();
+      if (!v.valid) { showUserFeedback('Invalid calculator inputs','warning'); return false; }
+      const { age: forestAge, season, marketType } = v.data;
+
+      const ageDisplay = safeGetElement('ageDisplay');
+      if (ageDisplay) ageDisplay.textContent = `${forestAge} years`;
+
+      let totalRevenue = 0;
+      const body = safeGetElement('yieldTableBody');
+      if (body) body.innerHTML = '';
+
+      Object.keys(yieldData).forEach(category=>{
+        const cat = yieldData[category];
+        if (!cat?.products?.length) return;
+
+        let totalPlants = 0;
+        Object.keys(plantInventory).forEach(g=>{ totalPlants += plantInventory[g]?.[category] || 0; });
+
+        let categoryYield = 0;
+        let categoryRevenue = 0;
+
+        cat.products.forEach(p=>{
+          if (forestAge >= p.maturityYear){
+            const maturity = Math.min(1, (forestAge - p.maturityYear + 1) / 3);
+            const annualYield = p.yieldPerPlant * totalPlants * maturity;
+            categoryYield += annualYield;
+            const price = cat.prices?.[marketType] || 0;
+            categoryRevenue += annualYield * price;
+          }
+        });
+
+        totalRevenue += categoryRevenue;
+
+        if (body && categoryYield > 0){
+          const seasonalDisplay = (categoryYield * getCategorySeasonalFactor(category, season)).toFixed(1);
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${getCategoryDisplayName(category)}</td>
+            <td>${seasonalDisplay}</td>
+            <td>${categoryYield.toFixed(1)}</td>
+            <td>₹${(cat.prices[marketType]||0).toLocaleString()}</td>
+            <td>₹${categoryRevenue.toLocaleString()}</td>
+          `;
+          body.appendChild(row);
+        }
+      });
+
+      const annualCosts = calculateAnnualCosts(forestAge);
+      const netProfit = totalRevenue - annualCosts;
+      const initialInvestment = 325000;
+      const roi = initialInvestment > 0 ? (netProfit / initialInvestment) * 100 : 0;
+
+      const setText = (id,val)=>{ const el = safeGetElement(id); if (el) el.textContent = val; };
+      setText('totalIncome', '₹' + totalRevenue.toLocaleString());
+      setText('totalExpense','₹' + annualCosts.toLocaleString());
+      setText('netProfit',  '₹' + netProfit.toLocaleString());
+      setText('roiPercentage', roi.toFixed(1) + '%');
+      setText('laborCost', '₹' + calculateLaborCosts(forestAge).toLocaleString());
+      setText('totalAnnualCost', '₹' + annualCosts.toLocaleString());
+
+      updateProfitabilityChart('profitChartCalc');
+      return true;
+    }
+
+    /* ---------- Single, clean chart function (used in two tabs) ---------- */
+    function updateProfitabilityChart(canvasId='profitChart') {
+      const canvas = safeGetElement(canvasId);
+      if (!canvas) return false;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const padding = 40;
+      const width  = Math.max(canvas.width  - 2*padding, 100);
+      const height = Math.max(canvas.height - 2*padding, 100);
+
+      const years = [], revenues = [], profits = [];
+      for (let year=1; year<=15; year++){
+        years.push(year);
+        let yearRevenue = 0;
+        Object.keys(yieldData).forEach(category=>{
+          const cat = yieldData[category];
+          let totalPlants = 0;
+          Object.keys(plantInventory).forEach(g=>{ totalPlants += plantInventory[g]?.[category] || 0; });
+          cat.products.forEach(p=>{
+            if (year >= p.maturityYear){
+              const maturity = Math.min(1, (year - p.maturityYear + 1) / 3);
+              const annualYield = p.yieldPerPlant * totalPlants * maturity;
+              yearRevenue += annualYield * (cat.prices?.organic || 0);
+            }
+          });
+        });
+        const costs = calculateAnnualCosts(year);
+        revenues.push(yearRevenue);
+        profits.push(yearRevenue - costs);
+      }
+
+      const maxRev = Math.max(...revenues,1);
+      const maxProf= Math.max(...profits,1);
+      const minProf= Math.min(...profits,0);
+      const maxVal = Math.max(maxRev, maxProf);
+      const minVal = Math.min(0, minProf);
+      if (maxVal === minVal){
+        ctx.fillStyle = '#7f8c8d'; ctx.font='14px Arial'; ctx.textAlign='center';
+        ctx.fillText('No data available', canvas.width/2, canvas.height/2); return true;
+      }
+
+      // Axes
+      ctx.strokeStyle='#34495e'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(padding,padding); ctx.lineTo(padding,padding+height); ctx.lineTo(padding+width,padding+height); ctx.stroke();
+
+      // Zero line
+      const zeroY = padding + height - ((0 - minVal)/(maxVal - minVal))*height;
+      ctx.strokeStyle='#95a5a6'; ctx.lineWidth=1; ctx.setLineDash([5,5]);
+      ctx.beginPath(); ctx.moveTo(padding,zeroY); ctx.lineTo(padding+width,zeroY); ctx.stroke(); ctx.setLineDash([]);
+
+      const xAt=i=> padding + (i/Math.max(years.length-1,1))*width;
+      const yAt=v=> padding + height - ((v - minVal)/(maxVal - minVal))*height;
+
+      // Revenue
+      ctx.strokeStyle='#3498db'; ctx.lineWidth=3; ctx.beginPath();
+      years.forEach((_,i)=>{ const x=xAt(i), y=yAt(revenues[i]); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);});
+      ctx.stroke();
+
+      // Profit + breakeven markers
+      ctx.strokeStyle='#27ae60'; ctx.lineWidth=3; ctx.beginPath();
+      years.forEach((_,i)=>{ const x=xAt(i), y=yAt(profits[i]); if(i===0)ctx.moveTo(x,y); else ctx.lineTo(x,y);
+        if (i>0 && profits[i-1] < 0 && profits[i] >= 0){ ctx.fillStyle='#f39c12'; ctx.beginPath(); ctx.arc(x,y,5,0,2*Math.PI); ctx.fill(); }
+      });
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle='#2c3e50'; ctx.font='12px Arial'; ctx.textAlign='left';
+      ctx.fillText('Revenue', padding+10, padding+20); ctx.fillStyle='#3498db'; ctx.fillRect(padding+70, padding+12, 18, 3);
+      ctx.fillStyle='#2c3e50'; ctx.fillText('Profit', padding+10, padding+40); ctx.fillStyle='#27ae60'; ctx.fillRect(padding+50, padding+32, 18, 3);
+
+      // Year ticks every 3 years
+      ctx.fillStyle='#7f8c8d'; ctx.font='10px Arial'; ctx.textAlign='center';
+      for (let i=0;i<years.length;i+=3){ const x = xAt(i); ctx.fillText('Y'+years[i], x, padding+height+14); }
+
+      return true;
+    }
+
+    /* ---------- Timeline ---------- */
+    function initializeTimeline(){
+      if (AppState.currentTab !== 'timeline') return false;
+      const slider = safeGetElement('timelineYear');
+      if (!slider) return false;
+      slider.oninput = () => { AppState.timelineData.selectedYear = parseInt(slider.value,10); updateTimeline(); };
+      updateTimeline(); return true;
+    }
+
+    function updateTimeline(){
+      if (AppState.currentTab !== 'timeline') return false;
+      const slider = safeGetElement('timelineYear');
+      const year = parseInt(slider.value||'3',10);
+      const display = safeGetElement('timelineYearDisplay'); if (display) display.textContent = 'Year ' + year;
+      const ok1 = updateYearBlocks(year), ok2 = updateGuildMaturity(year), ok3 = updateSeasonalCalendar(year);
+      return ok1 && ok2 && ok3;
+    }
+
+    function updateYearBlocks(selectedYear){
+      const container = safeGetElement('yearBlocks'); if (!container) return false; container.innerHTML='';
+      for (let year=1; year<=15; year++){
+        let yearRevenue = 0;
+        Object.keys(yieldData).forEach(category=>{
+          const cat = yieldData[category]; let totalPlants=0;
+          Object.keys(plantInventory).forEach(g=> totalPlants += plantInventory[g]?.[category] || 0);
+          cat.products.forEach(p=>{
+            if (year >= p.maturityYear){
+              const maturity = Math.min(1,(year - p.maturityYear + 1)/3);
+              yearRevenue += p.yieldPerPlant * totalPlants * maturity * (cat.prices?.organic || 0);
+            }
+          });
+        });
+        const profit = yearRevenue - calculateAnnualCosts(year);
+        const block = document.createElement('div');
+        block.className = 'year-block' + (year===selectedYear ? ' active':'') + (profit>0 ? ' profitable':'');
+        block.innerHTML = `
+          <div><strong>Year ${year}</strong></div>
+          <div style="font-size:11px;">₹${(yearRevenue/1000).toFixed(0)}K</div>
+          <div style="font-size:11px;color:${profit>0?'#0f5132':'#842029'}">${profit>0?'+':''}₹${(profit/1000).toFixed(0)}K</div>
+        `;
+        block.onclick = ()=>{ slider.value = year; AppState.timelineData.selectedYear = year; updateTimeline(); };
+        container.appendChild(block);
+      }
+      return true;
+    }
+
+    function updateGuildMaturity(selectedYear){
+      const container = safeGetElement('maturityGrid'); if (!container) return false; container.innerHTML='';
+      const guilds = [
+        {name:'Coconut Guild', maturityYears:[2,5,7], fullMaturity:7},
+        {name:'Neem Guild', maturityYears:[1,2,3], fullMaturity:3},
+        {name:'Moringa Hub', maturityYears:[1,2,3], fullMaturity:2},
+        {name:'Antioxidant Grove', maturityYears:[2,3,4], fullMaturity:4},
+        {name:'Essential Oils', maturityYears:[2,3,4], fullMaturity:3},
+        {name:'Medicinal Spiral', maturityYears:[1,1,2], fullMaturity:1},
+      ];
+      guilds.forEach(g=>{
+        let status='establishing', label='Establishing', productivity=0;
+        if (selectedYear >= g.fullMaturity){ status='mature'; label='Fully Mature'; productivity=100; }
+        else if (selectedYear >= g.maturityYears[1]){ status='developing'; label='Developing'; productivity=Math.round((selectedYear/g.fullMaturity)*100); }
+        else { productivity=Math.round((selectedYear/g.fullMaturity)*50); }
+        productivity = Math.min(productivity,100);
+
+        const item = document.createElement('div');
+        item.className = `maturity-item ${status}`;
+        item.innerHTML = `
+          <h4>${g.name}</h4>
+          <div>Status: <strong>${label}</strong></div>
+          <div>Productivity: <strong>${productivity}%</strong></div>
+          <div style="background:#ecf0f1;border-radius:10px;height:8px;margin:10px 0;">
+            <div style="background:${status==='mature'?'#27ae60':status==='developing'?'#f39c12':'#e74c3c'};width:${productivity}%;height:100%;border-radius:10px;"></div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+      return true;
+    }
+
+    function updateSeasonalCalendar(selectedYear){
+      const container = safeGetElement('seasonalCalendar'); if (!container) return false; container.innerHTML='';
+      const seasons = [
+        {name:'Monsoon', months:'Jun–Sep', icon:'🌧️', activities:['Planting','Growth spurt','Pest management']},
+        {name:'Post-Monsoon', months:'Oct–Dec', icon:'🍂', activities:['Turmeric harvest','Pruning','Composting']},
+        {name:'Winter', months:'Jan–Mar', icon:'❄️', activities:['Fruit harvest','Rose blooming','Processing']},
+        {name:'Summer', months:'Apr–May', icon:'☀️', activities:['Essential oils','Drought prep','Propagation']}
+      ];
+      seasons.forEach(s=>{
+        const block = document.createElement('div');
+        block.className = 'season-block';
+        const available = [
+          selectedYear>=1 && 'Herbs',
+          selectedYear>=2 && 'Flowers',
+          selectedYear>=3 && 'Fruits',
+          selectedYear>=5 && 'Oils'
+        ].filter(Boolean).join(', ') || 'Establishing';
+        block.innerHTML = `
+          <div style="font-size:1.8rem;margin-bottom:8px">${s.icon}</div>
+          <h4>${s.name}</h4>
+          <div style="font-size:12px;color:#7f8c8d">${s.months}</div>
+          <div style="margin-top:8px">${s.activities.map(a=>`<div style="font-size:11px">• ${a}</div>`).join('')}</div>
+          <div style="margin-top:8px;font-size:11px;color:#27ae60">Available: ${available}</div>
+        `;
+        container.appendChild(block);
+      });
+      return true;
+    }
+
+    /* ---------- Boot ---------- */
+    window.addEventListener('DOMContentLoaded', ()=>{
+      wireForestMap();
+      updateProfitabilityChart('profitChart'); // chart in forest sidebar
+    });
+  </script>
+</body>
+</html>
